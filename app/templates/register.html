@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Register - E-Commerce Platform{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-4">
+        <div class="card">
+            <div class="card-header text-center">
+                <h4><i class="fas fa-user-plus me-2"></i>Register</h4>
+            </div>
+            <div class="card-body">
+                <form id="register-form">
+                    <div class="mb-3">
+                        <label for="full_name" class="form-label">Full Name</label>
+                        <input type="text" class="form-control" id="full_name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirm_password" class="form-label">Confirm Password</label>
+                        <input type="password" class="form-control" id="confirm_password" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-user-plus me-2"></i>Register
+                        </button>
+                    </div>
+                </form>
+                
+                <div class="text-center mt-3">
+                    <p>Already have an account? <a href="/login">Login here</a></p>
+                </div>
+                
+                <!-- Error Alert -->
+                <div class="alert alert-danger mt-3" id="error-alert" style="display: none;">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <span id="error-message"></span>
+                </div>
+                
+                <!-- Success Alert -->
+                <div class="alert alert-success mt-3" id="success-alert" style="display: none;">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <span id="success-message"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('register-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const fullName = document.getElementById('full_name').value;
+    const username = document.getElementById('username').value;
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const confirmPassword = document.getElementById('confirm_password').value;
+    
+    // Validate passwords match
+    if (password !== confirmPassword) {
+        showError('Passwords do not match');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/v1/auth/register', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                full_name: fullName,
+                username: username,
+                email: email,
+                password: password
+            })
+        });
+        
+        if (response.ok) {
+            showSuccess('Registration successful! Please login.');
+            document.getElementById('register-form').reset();
+        } else {
+            const errorData = await response.json();
+            showError(errorData.detail || 'Registration failed');
+        }
+    } catch (error) {
+        showError('Network error. Please try again.');
+    }
+});
+
+function showError(message) {
+    hideAlerts();
+    const errorAlert = document.getElementById('error-alert');
+    const errorMessage = document.getElementById('error-message');
+    errorMessage.textContent = message;
+    errorAlert.style.display = 'block';
+}
+
+function showSuccess(message) {
+    hideAlerts();
+    const successAlert = document.getElementById('success-alert');
+    const successMessage = document.getElementById('success-message');
+    successMessage.textContent = message;
+    successAlert.style.display = 'block';
+}
+
+function hideAlerts() {
+    document.getElementById('error-alert').style.display = 'none';
+    document.getElementById('success-alert').style.display = 'none';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+
+{% block title %}Home - E-Commerce Platform{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero-section position-relative overflow-hidden">
+    <div class="hero-bg"></div>
+    <div class="container position-relative text-center py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <h1 class="display-3 fw-bold text-white mb-4 animate-fade-in">
+                    🛒 Welcome to E-Commerce Platform
+                </h1>
+                <p class="lead text-white mb-4 animate-fade-in-delay">
+                    Discover amazing products with AI-powered recommendations. 
+                    Shop smart, shop with confidence!
+                </p>
+                <div class="animate-fade-in-delay-2">
+                    <a href="/products" class="btn btn-light btn-lg me-3 shadow-lg pulse-btn">
+                        <i class="fas fa-shopping-bag me-2"></i>Shop Now
+                    </a>
+                    <a href="#featured" class="btn btn-outline-light btn-lg">
+                        <i class="fas fa-star me-2"></i>Featured Products
+                    </a>
+                </div>
+                
+                <!-- Trust Indicators -->
+                <div class="row mt-5 animate-fade-in-delay-2">
+                    <div class="col-md-3 col-6 text-center mb-3">
+                        <div class="trust-indicator">
+                            <i class="fas fa-shipping-fast fa-2x text-white mb-2"></i>
+                            <h6 class="text-white mb-0">Free Shipping</h6>
+                            <small class="text-white-50">On orders over $50</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6 text-center mb-3">
+                        <div class="trust-indicator">
+                            <i class="fas fa-shield-alt fa-2x text-white mb-2"></i>
+                            <h6 class="text-white mb-0">Secure Payment</h6>
+                            <small class="text-white-50">SSL encrypted</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6 text-center mb-3">
+                        <div class="trust-indicator">
+                            <i class="fas fa-undo fa-2x text-white mb-2"></i>
+                            <h6 class="text-white mb-0">Easy Returns</h6>
+                            <small class="text-white-50">30-day policy</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6 text-center mb-3">
+                        <div class="trust-indicator">
+                            <i class="fas fa-headset fa-2x text-white mb-2"></i>
+                            <h6 class="text-white mb-0">24/7 Support</h6>
+                            <small class="text-white-50">Always here</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search Section -->
+<div class="container my-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="search-card card shadow-lg border-0">
+                <div class="card-body p-4">
+                    <h4 class="text-center mb-4 text-primary">
+                        <i class="fas fa-search me-2"></i>Find Your Perfect Product
+                    </h4>
+                    <form id="search-form">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-primary text-white">
+                                <i class="fas fa-search"></i>
+                            </span>
+                            <input type="text" class="form-control form-control-lg" id="search-input" 
+                                   placeholder="Search for products, brands, categories...">
+                            <button class="btn btn-primary btn-lg px-4" type="submit">
+                                Search
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Categories -->
+<div class="container my-5">
+    <div class="row">
+        <div class="col-12 text-center mb-5">
+            <h2 class="display-5 fw-bold text-dark">
+                <i class="fas fa-th-large me-3 text-primary"></i>Shop by Category
+            </h2>
+            <p class="lead text-muted">Explore our wide range of product categories</p>
+        </div>
+    </div>
+    <div class="row" id="categories-container">
+        <!-- Categories will be loaded here -->
+    </div>
+</div>
+
+<!-- Featured Products -->
+<div class="container my-5" id="featured">
+    <div class="row">
+        <div class="col-12 text-center mb-5">
+            <h2 class="display-5 fw-bold text-dark">
+                <i class="fas fa-star me-3 text-warning"></i>Featured Products
+            </h2>
+            <p class="lead text-muted">Handpicked products just for you</p>
+        </div>
+    </div>
+    <div class="row" id="featured-products">
+        <!-- Featured products will be loaded here -->
+    </div>
+    <div class="text-center mt-4">
+        <a href="/products" class="btn btn-outline-primary btn-lg">
+            <i class="fas fa-eye me-2"></i>View All Products
+        </a>
+    </div>
+</div>
+
+<!-- Recommendations Section (for logged-in users) -->
+<div class="container my-5" id="recommendations-section" style="display: none;">
+    <div class="row">
+        <div class="col-12 text-center mb-5">
+            <h2 class="display-5 fw-bold text-dark">
+                <i class="fas fa-heart me-3 text-danger"></i>Recommended for You
+            </h2>
+            <p class="lead text-muted">AI-powered recommendations based on your preferences</p>
+        </div>
+    </div>
+    <div class="row" id="recommendations-container">
+        <!-- Recommendations will be loaded here -->
+    </div>
+</div>
+
+<!-- Loading Spinner -->
+<div class="text-center" id="loading-spinner" style="display: none;">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadCategories();
+    loadFeaturedProducts();
+    loadRecommendations();
+    
+    // Search form handler
+    document.getElementById('search-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const query = document.getElementById('search-input').value;
+        if (query.trim()) {
+            window.location.href = `/products?search=${encodeURIComponent(query)}`;
+        }
+    });
+});
+
+async function loadCategories() {
+    try {
+        const response = await fetch('/api/v1/products/categories/list');
+        const categories = await response.json();
+        
+        const container = document.getElementById('categories-container');
+        container.innerHTML = '';
+        
+        categories.forEach(category => {
+            const categoryCard = document.createElement('div');
+            categoryCard.className = 'col-lg-3 col-md-6 mb-4';
+            const categoryImage = getCategoryImage(category.name);
+            categoryCard.innerHTML = `
+                <div class="card category-card h-100 shadow-sm border-0 position-relative overflow-hidden">
+                    <div class="category-bg-image" style="background-image: url('${categoryImage}');"></div>
+                    <div class="card-body text-center p-4 position-relative" style="background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);">
+                        <div class="category-icon mb-3">
+                            <i class="fas fa-${getCategoryIcon(category.name)} fa-3x text-primary"></i>
+                        </div>
+                        <h5 class="card-title fw-bold text-dark">${category.name}</h5>
+                        <p class="card-text text-muted">${category.description || 'Explore products in this category'}</p>
+                        <a href="/products?category=${category.id}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-arrow-right me-1"></i>View Products
+                        </a>
+                    </div>
+                </div>
+            `;
+            container.appendChild(categoryCard);
+        });
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+async function loadFeaturedProducts() {
+    try {
+        const response = await fetch('/api/v1/products/featured/list?limit=8');
+        const products = await response.json();
+        
+        const container = document.getElementById('featured-products');
+        container.innerHTML = '';
+        
+        products.forEach(product => {
+            const productCard = createProductCard(product);
+            container.appendChild(productCard);
+        });
+    } catch (error) {
+        console.error('Error loading featured products:', error);
+    }
+}
+
+async function loadRecommendations() {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+    
+    try {
+        const response = await fetch('/api/v1/recommendations/me?limit=6', {
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            const container = document.getElementById('recommendations-container');
+            container.innerHTML = '';
+            
+            data.recommendations.forEach(rec => {
+                const productCard = createProductCard(rec.product, rec.score);
+                container.appendChild(productCard);
+            });
+            
+            document.getElementById('recommendations-section').style.display = 'block';
+        }
+    } catch (error) {
+        console.error('Error loading recommendations:', error);
+    }
+}
+
+function createProductCard(product, score = null) {
+    const col = document.createElement('div');
+    col.className = 'col-lg-3 col-md-6 mb-4';
+    
+    const scoreBadge = score ? `<span class="badge bg-success position-absolute top-0 end-0 m-2">${score.toFixed(2)}</span>` : '';
+    const productImage = getProductImage(product);
+    
+    col.innerHTML = `
+        <div class="card product-card h-100 shadow-sm border-0 position-relative">
+            <div class="product-image-container position-relative overflow-hidden">
+                ${productImage}
+                ${scoreBadge}
+                <div class="product-overlay">
+                    <button class="btn btn-light btn-sm" onclick="quickView(${product.id})">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body d-flex flex-column p-3">
+                <h6 class="card-title fw-bold mb-2">${product.title}</h6>
+                <p class="card-text text-muted small flex-grow-1">${product.description ? product.description.substring(0, 80) + '...' : ''}</p>
+                <div class="mt-auto">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="h5 text-primary fw-bold mb-0">$${product.price}</span>
+                        <div class="rating">
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-muted"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="/products/${product.id}" class="btn btn-outline-primary btn-sm flex-grow-1">
+                            <i class="fas fa-info-circle me-1"></i>Details
+                        </a>
+                        <button class="btn btn-primary btn-sm" onclick="addToCart(${product.id})" title="Add to Cart">
+                            <i class="fas fa-cart-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    return col;
+}
+
+function getProductImage(product) {
+    // Generate beautiful placeholder images based on product title/category
+    const productImages = {
+        'smartphone': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400&h=300&fit=crop&auto=format',
+        'laptop': 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400&h=300&fit=crop&auto=format',
+        't-shirt': 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=300&fit=crop&auto=format',
+        'jeans': 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=400&h=300&fit=crop&auto=format',
+        'book': 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=400&h=300&fit=crop&auto=format',
+        'garden': 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400&h=300&fit=crop&auto=format',
+        'shoes': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=300&fit=crop&auto=format',
+        'headphones': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=300&fit=crop&auto=format',
+        'default': 'https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=400&h=300&fit=crop&auto=format'
+    };
+    
+    // Match product title to image
+    const title = product.title.toLowerCase();
+    let imageKey = 'default';
+    
+    if (title.includes('smartphone') || title.includes('phone') || title.includes('iphone') || title.includes('galaxy')) imageKey = 'smartphone';
+    else if (title.includes('laptop') || title.includes('computer') || title.includes('macbook') || title.includes('xps')) imageKey = 'laptop';
+    else if (title.includes('t-shirt') || title.includes('shirt') || title.includes('heattech')) imageKey = 't-shirt';
+    else if (title.includes('jeans') || title.includes('pants') || title.includes('levi')) imageKey = 'jeans';
+    else if (title.includes('book') || title.includes('programming') || title.includes('clean code') || title.includes('python')) imageKey = 'book';
+    else if (title.includes('garden') || title.includes('tools') || title.includes('vacuum') || title.includes('mixer') || title.includes('grill')) imageKey = 'garden';
+    else if (title.includes('shoes') || title.includes('running') || title.includes('nike') || title.includes('adidas')) imageKey = 'shoes';
+    else if (title.includes('headphones') || title.includes('wireless') || title.includes('sony')) imageKey = 'headphones';
+    else if (title.includes('ipad') || title.includes('tablet')) imageKey = 'smartphone';
+    else if (title.includes('jacket') || title.includes('sweater') || title.includes('patagonia')) imageKey = 't-shirt';
+    
+    const fallbackImage = productImages[imageKey];
+    
+    if (product.image_url) {
+        return `<img src="${product.image_url}" class="card-img-top product-image" alt="${product.title}" 
+                onerror="this.src='${fallbackImage}'; this.onerror=null;">`;
+    }
+    
+    return `<img src="${fallbackImage}" class="card-img-top product-image" alt="${product.title}">`;
+}
+
+function getCategoryIcon(categoryName) {
+    const icons = {
+        'Electronics': 'laptop',
+        'Clothing': 'tshirt',
+        'Books': 'book',
+        'Home & Garden': 'home',
+        'Sports': 'dumbbell',
+        'Beauty': 'spa',
+        'Toys': 'gamepad',
+        'Food': 'utensils'
+    };
+    return icons[categoryName] || 'tag';
+}
+
+function getCategoryImage(categoryName) {
+    const categoryImages = {
+        'Electronics': 'https://images.unsplash.com/photo-1498049794561-7780e7231661?w=400&h=300&fit=crop&auto=format',
+        'Clothing': 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=300&fit=crop&auto=format',
+        'Books': 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=400&h=300&fit=crop&auto=format',
+        'Home & Garden': 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&h=300&fit=crop&auto=format',
+        'Sports': 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=300&fit=crop&auto=format',
+        'Beauty': 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=400&h=300&fit=crop&auto=format',
+        'Toys': 'https://images.unsplash.com/photo-1558060370-5397d3a5b0b9?w=400&h=300&fit=crop&auto=format',
+        'Food': 'https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=400&h=300&fit=crop&auto=format'
+    };
+    return categoryImages[categoryName] || 'https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=400&h=300&fit=crop&auto=format';
+}
+
+function quickView(productId) {
+    window.location.href = `/products/${productId}`;
+}
+</script>
+{% endblock %}

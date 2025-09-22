@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+
+{% block title %}Shopping Cart - E-Commerce Platform{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex align-items-center mb-4">
+            <h1 class="display-5 fw-bold text-dark mb-0">
+                <i class="fas fa-shopping-cart me-3 text-primary"></i>Shopping Cart
+            </h1>
+            <div class="ms-auto">
+                <span class="badge bg-primary fs-6">Items: <span id="cart-count-header">0</span></span>
+            </div>
+        </div>
+        
+        <!-- Cart Items -->
+        <div class="card">
+            <div class="card-body">
+                <div id="cart-items-container">
+                    <!-- Cart items will be loaded here -->
+                </div>
+                
+                <!-- Empty Cart Message -->
+                <div id="empty-cart" class="text-center py-5" style="display: none;">
+                    <i class="fas fa-shopping-cart fa-3x text-muted mb-3"></i>
+                    <h4 class="text-muted">Your cart is empty</h4>
+                    <p class="text-muted">Add some products to get started!</p>
+                    <a href="/products" class="btn btn-primary">Continue Shopping</a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Cart Summary -->
+        <div class="row mt-4">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-info-circle me-2"></i>Cart Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-6">
+                                <strong>Total Items:</strong>
+                            </div>
+                            <div class="col-6 text-end">
+                                <span id="total-items">0</span>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                            <div class="col-6">
+                                <strong>Total Amount:</strong>
+                            </div>
+                            <div class="col-6 text-end">
+                                <span id="total-amount" class="h4 text-primary">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary btn-lg" id="checkout-btn" onclick="proceedToCheckout()">
+                                <i class="fas fa-credit-card me-2"></i>Proceed to Checkout
+                            </button>
+                            <button class="btn btn-outline-danger" onclick="clearCart()">
+                                <i class="fas fa-trash me-2"></i>Clear Cart
+                            </button>
+                            <a href="/products" class="btn btn-outline-primary">
+                                <i class="fas fa-arrow-left me-2"></i>Continue Shopping
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Error Alert -->
+<div class="alert alert-danger mt-3" id="error-alert" style="display: none;">
+    <i class="fas fa-exclamation-triangle me-2"></i>
+    <span id="error-message"></span>
+</div>
+
+<!-- Success Alert -->
+<div class="alert alert-success mt-3" id="success-alert" style="display: none;">
+    <i class="fas fa-check-circle me-2"></i>
+    <span id="success-message"></span>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadCartItems();
+});
+
+async function loadCartItems() {
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+        showError('Please login to view your cart');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/v1/cart/', {
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        
+        if (response.ok) {
+            const cartData = await response.json();
+            displayCartItems(cartData);
+        } else {
+            showError('Failed to load cart items');
+        }
+    } catch (error) {
+        console.error('Error loading cart items:', error);
+        showError('Network error. Please try again.');
+    }
+}
+
+function displayCartItems(cartData) {
+    const container = document.getElementById('cart-items-container');
+    const emptyCart = document.getElementById('empty-cart');
+    
+    if (cartData.items.length === 0) {
+        container.style.display = 'none';
+        emptyCart.style.display = 'block';
+        updateCartSummary({ total_items: 0, total_amount: 0 });
+        return;
+    }
+    
+    container.style.display = 'block';
+    emptyCart.style.display = 'none';
+    
+    container.innerHTML = '';
+    
+    cartData.items.forEach(item => {
+        const cartItem = createCartItemElement(item);
+        container.appendChild(cartItem);
+    });
+    
+    updateCartSummary(cartData);
+}
+
+function createCartItemElement(item) {
+    const row = document.createElement('div');
+    row.className = 'cart-item border-bottom py-4';
+    
+    const productImage = getCartProductImage(item.product);
+    
+    row.innerHTML = `
+        <div class="row align-items-center">
+            <div class="col-md-2">
+                <div class="cart-item-image">
+                    ${productImage}
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="cart-item-details">
+                    <h6 class="mb-2 fw-bold">${item.product.title}</h6>
+                    <p class="text-muted mb-2 small">${item.product.description ? item.product.description.substring(0, 80) + '...' : ''}</p>
+                    <div class="rating mb-2">
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-muted"></i>
+                        <span class="ms-2 text-muted small">(4.0)</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="cart-item-price">
+                    <span class="h6 text-primary fw-bold">$${item.product.price}</span>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="quantity-controls">
+                    <div class="input-group input-group-sm">
+                        <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${item.product.id}, ${item.quantity - 1})">
+                            <i class="fas fa-minus"></i>
+                        </button>
+                        <input type="number" class="form-control text-center fw-bold" value="${item.quantity}" min="1" max="${item.product.stock}" onchange="updateQuantity(${item.product.id}, this.value)">
+                        <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${item.product.id}, ${item.quantity + 1})">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2 text-end">
+                <div class="cart-item-total">
+                    <span class="h6 fw-bold text-dark">$${(item.quantity * item.product.price).toFixed(2)}</span>
+                    <div class="mt-2">
+                        <button class="btn btn-outline-danger btn-sm" onclick="removeFromCart(${item.product.id})" title="Remove Item">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    return row;
+}
+
+function getCartProductImage(product) {
+    // Generate beautiful placeholder images based on product title/category
+    const productImages = {
+        'smartphone': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=120&h=120&fit=crop&auto=format',
+        'laptop': 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=120&h=120&fit=crop&auto=format',
+        't-shirt': 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=120&h=120&fit=crop&auto=format',
+        'jeans': 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=120&h=120&fit=crop&auto=format',
+        'book': 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=120&h=120&fit=crop&auto=format',
+        'garden': 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=120&h=120&fit=crop&auto=format',
+        'shoes': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=120&h=120&fit=crop&auto=format',
+        'headphones': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=120&h=120&fit=crop&auto=format',
+        'default': 'https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=120&h=120&fit=crop&auto=format'
+    };
+    
+    // Match product title to image
+    const title = product.title.toLowerCase();
+    let imageKey = 'default';
+    
+    if (title.includes('smartphone') || title.includes('phone') || title.includes('iphone') || title.includes('galaxy')) imageKey = 'smartphone';
+    else if (title.includes('laptop') || title.includes('computer') || title.includes('macbook') || title.includes('xps')) imageKey = 'laptop';
+    else if (title.includes('t-shirt') || title.includes('shirt') || title.includes('heattech')) imageKey = 't-shirt';
+    else if (title.includes('jeans') || title.includes('pants') || title.includes('levi')) imageKey = 'jeans';
+    else if (title.includes('book') || title.includes('programming') || title.includes('clean code') || title.includes('python')) imageKey = 'book';
+    else if (title.includes('garden') || title.includes('tools') || title.includes('vacuum') || title.includes('mixer') || title.includes('grill')) imageKey = 'garden';
+    else if (title.includes('shoes') || title.includes('running') || title.includes('nike') || title.includes('adidas')) imageKey = 'shoes';
+    else if (title.includes('headphones') || title.includes('wireless') || title.includes('sony')) imageKey = 'headphones';
+    else if (title.includes('ipad') || title.includes('tablet')) imageKey = 'smartphone';
+    else if (title.includes('jacket') || title.includes('sweater') || title.includes('patagonia')) imageKey = 't-shirt';
+    
+    const fallbackImage = productImages[imageKey];
+    
+    if (product.image_url) {
+        return `<img src="${product.image_url}" class="img-fluid rounded-3 shadow-sm" alt="${product.title}" 
+                onerror="this.src='${fallbackImage}'; this.onerror=null;">`;
+    }
+    
+    return `<img src="${fallbackImage}" class="img-fluid rounded-3 shadow-sm" alt="${product.title}">`;
+}
+
+function updateCartSummary(cartData) {
+    document.getElementById('total-items').textContent = cartData.total_items;
+    document.getElementById('total-amount').textContent = `$${cartData.total_amount.toFixed(2)}`;
+}
+
+async function updateQuantity(productId, newQuantity) {
+    if (newQuantity < 1) {
+        removeFromCart(productId);
+        return;
+    }
+    
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+    
+    try {
+        const response = await fetch(`/api/v1/cart/update/${productId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                quantity: parseInt(newQuantity)
+            })
+        });
+        
+        if (response.ok) {
+            loadCartItems(); // Reload cart items
+            updateCartCount(); // Update cart count in navbar
+        } else {
+            const errorData = await response.json();
+            showError(errorData.detail || 'Failed to update quantity');
+        }
+    } catch (error) {
+        console.error('Error updating quantity:', error);
+        showError('Network error. Please try again.');
+    }
+}
+
+async function removeFromCart(productId) {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+    
+    try {
+        const response = await fetch(`/api/v1/cart/remove/${productId}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        
+        if (response.ok) {
+            showSuccess('Item removed from cart');
+            loadCartItems(); // Reload cart items
+            updateCartCount(); // Update cart count in navbar
+        } else {
+            const errorData = await response.json();
+            showError(errorData.detail || 'Failed to remove item');
+        }
+    } catch (error) {
+        console.error('Error removing item:', error);
+        showError('Network error. Please try again.');
+    }
+}
+
+async function clearCart() {
+    if (!confirm('Are you sure you want to clear your cart?')) {
+        return;
+    }
+    
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+    
+    try {
+        const response = await fetch('/api/v1/cart/clear', {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        
+        if (response.ok) {
+            showSuccess('Cart cleared successfully');
+            loadCartItems(); // Reload cart items
+            updateCartCount(); // Update cart count in navbar
+        } else {
+            const errorData = await response.json();
+            showError(errorData.detail || 'Failed to clear cart');
+        }
+    } catch (error) {
+        console.error('Error clearing cart:', error);
+        showError('Network error. Please try again.');
+    }
+}
+
+function proceedToCheckout() {
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+        showError('Please login to proceed to checkout');
+        return;
+    }
+    
+    // Redirect to checkout page
+    window.location.href = '/checkout';
+}
+
+function showError(message) {
+    hideAlerts();
+    const errorAlert = document.getElementById('error-alert');
+    const errorMessage = document.getElementById('error-message');
+    errorMessage.textContent = message;
+    errorAlert.style.display = 'block';
+}
+
+function showSuccess(message) {
+    hideAlerts();
+    const successAlert = document.getElementById('success-alert');
+    const successMessage = document.getElementById('success-message');
+    successMessage.textContent = message;
+    successAlert.style.display = 'block';
+}
+
+function hideAlerts() {
+    document.getElementById('error-alert').style.display = 'none';
+    document.getElementById('success-alert').style.display = 'none';
+}
+</script>
+{% endblock %}

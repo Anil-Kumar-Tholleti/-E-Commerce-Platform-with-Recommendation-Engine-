@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+
+{% block title %}Products - E-Commerce Platform{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="container-fluid bg-light py-4 mb-4">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1 class="display-5 fw-bold text-dark mb-2">
+                    <i class="fas fa-shopping-bag me-3 text-primary"></i>Our Products
+                </h1>
+                <p class="lead text-muted mb-0">Discover amazing products with AI-powered recommendations</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <div class="d-flex justify-content-md-end gap-2">
+                    <button class="btn btn-outline-primary" onclick="toggleFilters()">
+                        <i class="fas fa-filter me-1"></i>Filters
+                    </button>
+                    <div class="btn-group" role="group">
+                        <button class="btn btn-outline-secondary" onclick="setViewMode('grid')" id="grid-view">
+                            <i class="fas fa-th"></i>
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="setViewMode('list')" id="list-view">
+                            <i class="fas fa-list"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="row">
+        <!-- Filters Sidebar -->
+        <div class="col-lg-3" id="filters-sidebar">
+            <div class="card shadow-sm border-0 sticky-top" style="top: 20px;">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
+                </div>
+            <div class="card-body">
+                <form id="filter-form">
+                    <div class="mb-3">
+                        <label for="search-input" class="form-label">Search</label>
+                        <input type="text" class="form-control" id="search-input" placeholder="Search products...">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="category-filter" class="form-label">Category</label>
+                        <select class="form-select" id="category-filter">
+                            <option value="">All Categories</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="min-price" class="form-label">Min Price</label>
+                        <input type="number" class="form-control" id="min-price" placeholder="0">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="max-price" class="form-label">Max Price</label>
+                        <input type="number" class="form-control" id="max-price" placeholder="1000">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="tags-filter" class="form-label">Tags</label>
+                        <input type="text" class="form-control" id="tags-filter" placeholder="tag1, tag2">
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-search me-2"></i>Apply Filters
+                        </button>
+                    </div>
+                    
+                    <div class="d-grid mt-2">
+                        <button type="button" class="btn btn-outline-secondary" onclick="clearFilters()">
+                            <i class="fas fa-times me-2"></i>Clear Filters
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Products Grid -->
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3>Products</h3>
+            <div class="d-flex align-items-center">
+                <label for="sort-select" class="form-label me-2">Sort by:</label>
+                <select class="form-select" id="sort-select" style="width: auto;">
+                    <option value="newest">Newest</option>
+                    <option value="price_low">Price: Low to High</option>
+                    <option value="price_high">Price: High to Low</option>
+                    <option value="name">Name</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- Products Container -->
+        <div class="row" id="products-container">
+            <!-- Products will be loaded here -->
+        </div>
+        
+        <!-- Pagination -->
+        <nav aria-label="Products pagination" class="mt-4">
+            <ul class="pagination justify-content-center" id="pagination">
+                <!-- Pagination will be generated here -->
+            </ul>
+        </nav>
+        
+        <!-- Loading Spinner -->
+        <div class="text-center" id="loading-spinner" style="display: none;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentPage = 1;
+let currentFilters = {};
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadCategories();
+    loadProducts();
+    
+    // Filter form handler
+    document.getElementById('filter-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        applyFilters();
+    });
+    
+    // Sort handler
+    document.getElementById('sort-select').addEventListener('change', function() {
+        loadProducts();
+    });
+});
+
+function applyFilters() {
+    // Get filter values and clean them
+    const query = document.getElementById('search-input').value.trim();
+    const categoryId = document.getElementById('category-filter').value;
+    const minPrice = document.getElementById('min-price').value.trim();
+    const maxPrice = document.getElementById('max-price').value.trim();
+    const tags = document.getElementById('tags-filter').value.trim();
+    
+    currentFilters = {
+        query: query || '',
+        category_id: categoryId || '',
+        min_price: minPrice || '',
+        max_price: maxPrice || '',
+        tags: tags || ''
+    };
+    
+    currentPage = 1;
+    loadProducts();
+}
+
+function clearFilters() {
+    document.getElementById('filter-form').reset();
+    currentFilters = {};
+    currentPage = 1;
+    loadProducts();
+}
+
+async function loadCategories() {
+    try {
+        const response = await fetch('/api/v1/products/categories/list');
+        const categories = await response.json();
+        
+        const select = document.getElementById('category-filter');
+        categories.forEach(category => {
+            const option = document.createElement('option');
+            option.value = category.id;
+            option.textContent = category.name;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+async function loadProducts() {
+    showLoading(true);
+    
+    try {
+        // Build params object, only including non-empty values
+        const params = new URLSearchParams({
+            page: currentPage,
+            limit: 12
+        });
+        
+        // Add filter parameters only if they have values
+        if (currentFilters.query && currentFilters.query.trim()) {
+            params.append('query', currentFilters.query.trim());
+        }
+        if (currentFilters.category_id && currentFilters.category_id !== '') {
+            params.append('category_id', currentFilters.category_id);
+        }
+        if (currentFilters.min_price && currentFilters.min_price !== '') {
+            params.append('min_price', currentFilters.min_price);
+        }
+        if (currentFilters.max_price && currentFilters.max_price !== '') {
+            params.append('max_price', currentFilters.max_price);
+        }
+        if (currentFilters.tags && currentFilters.tags.trim()) {
+            params.append('tags', currentFilters.tags.trim());
+        }
+        
+        const response = await fetch(`/api/v1/products/?${params}`);
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(`API Error: ${response.status} - ${errorData.detail || 'Unknown error'}`);
+        }
+        
+        const data = await response.json();
+        
+        displayProducts(data.products);
+        displayPagination(data.page, data.pages, data.total);
+    } catch (error) {
+        console.error('Error loading products:', error);
+        showError('Failed to load products: ' + error.message);
+    } finally {
+        showLoading(false);
+    }
+}
+
+function displayProducts(products) {
+    const container = document.getElementById('products-container');
+    container.innerHTML = '';
+    
+    if (products.length === 0) {
+        container.innerHTML = '<div class="col-12 text-center"><p class="text-muted">No products found.</p></div>';
+        return;
+    }
+    
+    products.forEach(product => {
+        const productCard = createProductCard(product);
+        container.appendChild(productCard);
+    });
+}
+
+function createProductCard(product) {
+    const col = document.createElement('div');
+    col.className = 'col-lg-4 col-md-6 mb-4';
+    
+    const productImage = getProductImage(product);
+    const stockBadge = product.stock > 0 ? 
+        `<span class="badge bg-success">In Stock</span>` : 
+        `<span class="badge bg-danger">Out of Stock</span>`;
+    
+    col.innerHTML = `
+        <div class="card product-card h-100 shadow-sm border-0 position-relative">
+            <div class="product-image-container position-relative overflow-hidden">
+                ${productImage}
+                <div class="product-badge position-absolute top-0 end-0 m-2">
+                    ${stockBadge}
+                </div>
+                <div class="product-overlay">
+                    <button class="btn btn-light btn-sm" onclick="quickView(${product.id})">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body d-flex flex-column p-3">
+                <h6 class="card-title fw-bold mb-2">${product.title}</h6>
+                <p class="card-text text-muted small flex-grow-1">${product.description ? product.description.substring(0, 80) + '...' : ''}</p>
+                <div class="mt-auto">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="h5 text-primary fw-bold mb-0">$${product.price}</span>
+                        <div class="rating">
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-muted"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="/products/${product.id}" class="btn btn-outline-primary btn-sm flex-grow-1">
+                            <i class="fas fa-info-circle me-1"></i>Details
+                        </a>
+                        <button class="btn btn-primary btn-sm" onclick="addToCart(${product.id})" 
+                                ${product.stock === 0 ? 'disabled' : ''} title="Add to Cart">
+                            <i class="fas fa-cart-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    return col;
+}
+
+function getProductImage(product) {
+    // Generate beautiful placeholder images based on product title/category
+    const productImages = {
+        'smartphone': 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400&h=300&fit=crop&auto=format',
+        'laptop': 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400&h=300&fit=crop&auto=format',
+        't-shirt': 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=300&fit=crop&auto=format',
+        'jeans': 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=400&h=300&fit=crop&auto=format',
+        'book': 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=400&h=300&fit=crop&auto=format',
+        'garden': 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400&h=300&fit=crop&auto=format',
+        'shoes': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=300&fit=crop&auto=format',
+        'headphones': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=300&fit=crop&auto=format',
+        'default': 'https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=400&h=300&fit=crop&auto=format'
+    };
+    
+    // Match product title to image
+    const title = product.title.toLowerCase();
+    let imageKey = 'default';
+    
+    if (title.includes('smartphone') || title.includes('phone') || title.includes('iphone') || title.includes('galaxy')) imageKey = 'smartphone';
+    else if (title.includes('laptop') || title.includes('computer') || title.includes('macbook') || title.includes('xps')) imageKey = 'laptop';
+    else if (title.includes('t-shirt') || title.includes('shirt') || title.includes('heattech')) imageKey = 't-shirt';
+    else if (title.includes('jeans') || title.includes('pants') || title.includes('levi')) imageKey = 'jeans';
+    else if (title.includes('book') || title.includes('programming') || title.includes('clean code') || title.includes('python')) imageKey = 'book';
+    else if (title.includes('garden') || title.includes('tools') || title.includes('vacuum') || title.includes('mixer') || title.includes('grill')) imageKey = 'garden';
+    else if (title.includes('shoes') || title.includes('running') || title.includes('nike') || title.includes('adidas')) imageKey = 'shoes';
+    else if (title.includes('headphones') || title.includes('wireless') || title.includes('sony')) imageKey = 'headphones';
+    else if (title.includes('ipad') || title.includes('tablet')) imageKey = 'smartphone';
+    else if (title.includes('jacket') || title.includes('sweater') || title.includes('patagonia')) imageKey = 't-shirt';
+    
+    const fallbackImage = productImages[imageKey];
+    
+    if (product.image_url) {
+        return `<img src="${product.image_url}" class="card-img-top product-image" alt="${product.title}" 
+                onerror="this.src='${fallbackImage}'; this.onerror=null;">`;
+    }
+    
+    return `<img src="${fallbackImage}" class="card-img-top product-image" alt="${product.title}">`;
+}
+
+function quickView(productId) {
+    window.location.href = `/products/${productId}`;
+}
+
+function displayPagination(currentPage, totalPages, totalItems) {
+    const pagination = document.getElementById('pagination');
+    pagination.innerHTML = '';
+    
+    if (totalPages <= 1) return;
+    
+    // Previous button
+    const prevLi = document.createElement('li');
+    prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+    prevLi.innerHTML = `<a class="page-link" href="#" onclick="changePage(${currentPage - 1})">Previous</a>`;
+    pagination.appendChild(prevLi);
+    
+    // Page numbers
+    for (let i = Math.max(1, currentPage - 2); i <= Math.min(totalPages, currentPage + 2); i++) {
+        const li = document.createElement('li');
+        li.className = `page-item ${i === currentPage ? 'active' : ''}`;
+        li.innerHTML = `<a class="page-link" href="#" onclick="changePage(${i})">${i}</a>`;
+        pagination.appendChild(li);
+    }
+    
+    // Next button
+    const nextLi = document.createElement('li');
+    nextLi.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+    nextLi.innerHTML = `<a class="page-link" href="#" onclick="changePage(${currentPage + 1})">Next</a>`;
+    pagination.appendChild(nextLi);
+}
+
+function changePage(page) {
+    currentPage = page;
+    loadProducts();
+}
+
+function showLoading(show) {
+    document.getElementById('loading-spinner').style.display = show ? 'block' : 'none';
+}
+
+function showError(message) {
+    const container = document.getElementById('products-container');
+    container.innerHTML = `<div class="col-12"><div class="alert alert-danger">${message}</div></div>`;
+}
+</script>
+{% endblock %}
